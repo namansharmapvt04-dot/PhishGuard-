@@ -55,11 +55,15 @@ _BARE_URL_RE = re.compile(r'https?://[^\s<>"\')]+', re.IGNORECASE)
 # still matches this must be bare text the model wrote outside a tag.
 _TRACKING_PLACEHOLDER_RE = re.compile(r"\{\{?TRACKING_LINK\}\}?", re.IGNORECASE)
 # Catches any other unresolved curly-brace token the model invented beyond
-# the officially supported set (e.g. "{IT_Support_Manager}") — personalisation_agent.py
-# only ever substitutes the tokens it knows about via plain .replace(), so an
-# invented one survives all the way here untouched. Run last, after the
-# TRACKING_LINK-specific handling above, so it can never eat that one first.
-_ANY_PLACEHOLDER_RE = re.compile(r"\{[A-Za-z0-9_]+\}")
+# the officially supported set (e.g. "{IT_Support_Manager}" or "{Manager
+# Name}" — the model doesn't reliably stick to snake_case, so the pattern
+# must allow spaces too, or a human-readable invented token like "{Manager
+# Name}" survives untouched and leaks into the sent email as raw text, as
+# happened in production) — personalisation_agent.py only ever substitutes
+# the tokens it knows about via plain .replace(), so an invented one
+# survives all the way here untouched. Run last, after the TRACKING_LINK-
+# specific handling above, so it can never eat that one first.
+_ANY_PLACEHOLDER_RE = re.compile(r"\{[A-Za-z0-9_ ]{1,60}\}")
 
 
 def inject_tracking(body_html: str, base_url: str, tracking_token: str) -> str:
