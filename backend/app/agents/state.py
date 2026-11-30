@@ -41,6 +41,15 @@ class AgentState(TypedDict, total=False):
     # Personalised emails keyed by target_id
     personalised_emails: dict[str, dict[str, str]]
 
+    # Insight Analyst input — tracking stats computed in campaigns.py's
+    # analyse_campaign and passed into insight_pipeline.ainvoke(). LangGraph
+    # only tracks keys declared on this TypedDict schema, so omitting this
+    # one here silently dropped it from the graph's state entirely: the
+    # node always saw an empty dict regardless of what was passed in,
+    # hit its "no campaign_results" guard, and reported "no result" every
+    # time, for every campaign.
+    campaign_results: dict[str, Any]
+
     # Insight Analyst output
     insights: dict[str, Any]
 
