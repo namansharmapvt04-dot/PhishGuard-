@@ -13,6 +13,7 @@ from app.dependencies import get_redis
 from app.core.cache import cache_invalidate
 from app.models.target import Target
 from app.models.tracking import TrackingEvent, EventType
+from app.models.user import Organization
 from app.config import settings
 
 log = structlog.get_logger(__name__)
@@ -114,6 +115,30 @@ async def track_click(token: str, request: Request):
     landing_url = f"{settings.FRONTEND_URL.split(',')[0]}/sim/{token}"
     from fastapi.responses import RedirectResponse
     return RedirectResponse(url=landing_url, status_code=302)
+
+
+@router.get("/context/{token}")
+async def track_context(token: str):
+    """
+    Public, read-only display info for the simulation landing page — the
+    organisation name and the target's own first name, so the fake login
+    page can look like a real company portal instead of a generic one.
+    Nothing sensitive: a recipient already knows their own name and which
+    company they work for, so exposing it here (keyed only by the
+    unguessable tracking token) reveals nothing new.
+    """
+    async for db in get_db():
+        result = await db.execute(
+            select(Target, Organization)
+            .join(Organization, Organization.id == Target.organization_id)
+            .where(Target.tracking_token == token)
+        )
+        row = result.first()
+        if not row:
+            return {"organization_name": "Your Organisation", "first_name": None}
+        target, organization = row
+        first_name = (target.full_name or "").split(" ")[0] or None
+        return {"organization_name": organization.name, "first_name": first_name}
 
 
 @router.post("/submit/{token}")
