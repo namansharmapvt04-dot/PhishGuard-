@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Send, Pause, Play, CalendarClock, Trash2, AlertCircle, CheckCircle2, BarChart3, Flag } from 'lucide-react'
+import { Send, Pause, Play, CalendarClock, Trash2, AlertCircle, CheckCircle2, BarChart3, Flag, Pencil, Save, X } from 'lucide-react'
 import { campaignsApi, Campaign, LaunchResult } from '../../api/campaigns'
 import { apiError } from '../../api/client'
 import { formatDate } from '../../lib/format'
+
+const EDITABLE_STATES = new Set(['DRAFT', 'READY', 'ESCALATED'])
 
 export default function ActionsTab({ campaign }: { campaign: Campaign }) {
   const qc = useQueryClient()
@@ -15,11 +17,24 @@ export default function ActionsTab({ campaign }: { campaign: Campaign }) {
   const [scheduleAt, setScheduleAt] = useState(
     campaign.scheduled_at ? campaign.scheduled_at.slice(0, 16) : '',
   )
+  const [editingSender, setEditingSender] = useState(false)
+  const [fromName, setFromName] = useState(campaign.email_from_name ?? '')
+  const [fromAddress, setFromAddress] = useState(campaign.email_from_address ?? '')
 
   function invalidate() {
     qc.invalidateQueries({ queryKey: ['campaign', campaign.id] })
     qc.invalidateQueries({ queryKey: ['campaigns'] })
   }
+
+  const saveSender = useMutation({
+    mutationFn: () =>
+      campaignsApi.update(campaign.id, { email_from_name: fromName, email_from_address: fromAddress }),
+    onSuccess: () => {
+      invalidate()
+      setEditingSender(false)
+    },
+    onError: (e) => setError(apiError(e, 'Could not save sender')),
+  })
 
   const launch = useMutation({
     mutationFn: () => campaignsApi.launch(campaign.id),
@@ -74,6 +89,60 @@ export default function ActionsTab({ campaign }: { campaign: Campaign }) {
           <span>{error}</span>
         </div>
       )}
+
+      <div className="card">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="font-semibold text-foreground">Sending as</h3>
+          {!editingSender && EDITABLE_STATES.has(campaign.state) && (
+            <button className="btn-ghost" onClick={() => setEditingSender(true)}>
+              <Pencil className="h-3.5 w-3.5" /> Edit
+            </button>
+          )}
+        </div>
+        {editingSender ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="label">Name shown to recipient</label>
+                <input
+                  className="input"
+                  value={fromName}
+                  onChange={(e) => setFromName(e.target.value)}
+                  placeholder="Naman Sharma"
+                />
+              </div>
+              <div>
+                <label className="label">Email address (preview only)</label>
+                <input
+                  className="input"
+                  value={fromAddress}
+                  onChange={(e) => setFromAddress(e.target.value)}
+                  placeholder="naman@lit.com"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-slate-500">
+              Only the name is actually part of the sent email — the real underlying address stays
+              your provider's sandbox address until a custom domain is verified.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button className="btn-ghost" onClick={() => setEditingSender(false)} disabled={saveSender.isPending}>
+                <X className="h-3.5 w-3.5" /> Cancel
+              </button>
+              <button className="btn-primary" onClick={() => saveSender.mutate()} disabled={saveSender.isPending}>
+                <Save className="h-3.5 w-3.5" /> {saveSender.isPending ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-foreground">
+            {campaign.email_from_name || 'Not set'}{' '}
+            <span className="text-muted-foreground">
+              &lt;{campaign.email_from_address || 'unknown@example.com'}&gt;
+            </span>
+          </p>
+        )}
+      </div>
 
       <div className="card">
         <div className="flex items-center justify-between gap-4">
