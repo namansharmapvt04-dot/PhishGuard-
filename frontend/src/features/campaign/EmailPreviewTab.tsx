@@ -58,6 +58,8 @@ export default function EmailPreviewTab({ campaign }: { campaign: Campaign }) {
   const [editing, setEditing] = useState(false)
   const [draftSubject, setDraftSubject] = useState(campaign.email_subject ?? '')
   const [draftBody, setDraftBody] = useState(ensureHtml(campaign.email_body ?? ''))
+  const [draftFromName, setDraftFromName] = useState(campaign.email_from_name ?? '')
+  const [draftFromAddress, setDraftFromAddress] = useState(campaign.email_from_address ?? '')
   const [error, setError] = useState('')
 
   const { data: targets } = useQuery({
@@ -74,7 +76,12 @@ export default function EmailPreviewTab({ campaign }: { campaign: Campaign }) {
 
   const save = useMutation({
     mutationFn: () =>
-      campaignsApi.update(campaign.id, { email_subject: draftSubject, email_body: draftBody }),
+      campaignsApi.update(campaign.id, {
+        email_subject: draftSubject,
+        email_body: draftBody,
+        email_from_name: draftFromName,
+        email_from_address: draftFromAddress,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['campaign', campaign.id] })
       setEditing(false)
@@ -85,6 +92,8 @@ export default function EmailPreviewTab({ campaign }: { campaign: Campaign }) {
   function startEditing() {
     setDraftSubject(campaign.email_subject ?? '')
     setDraftBody(ensureHtml(campaign.email_body ?? ''))
+    setDraftFromName(campaign.email_from_name ?? '')
+    setDraftFromAddress(campaign.email_from_address ?? '')
     setError('')
     setEditing(true)
   }
@@ -169,6 +178,31 @@ export default function EmailPreviewTab({ campaign }: { campaign: Campaign }) {
 
         {editing ? (
           <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="label">From name (shown to recipient)</label>
+                <input
+                  className="input"
+                  value={draftFromName}
+                  onChange={(e) => setDraftFromName(e.target.value)}
+                  placeholder="Naman Sharma"
+                />
+              </div>
+              <div>
+                <label className="label">From address (preview only, not actually sent)</label>
+                <input
+                  className="input"
+                  value={draftFromAddress}
+                  onChange={(e) => setDraftFromAddress(e.target.value)}
+                  placeholder="naman@lit.com"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-slate-500">
+              The recipient only ever sees the <b>From name</b> text — the real underlying address
+              stays your email provider's sandbox address until a custom domain is verified. The
+              From address field above is for your own preview here only.
+            </p>
             <div>
               <label className="label">Subject</label>
               <input

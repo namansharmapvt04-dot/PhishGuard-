@@ -22,6 +22,13 @@ class CampaignUpdate(BaseModel):
     scheduled_at: datetime | None = None
     email_subject: str | None = Field(None, max_length=500)
     email_body: str | None = Field(None, max_length=10000)
+    # The display name shown as the email's sender — the only part of the
+    # "From" header a campaign can actually control without a verified
+    # domain (the real address stays RESEND_FROM_EMAIL regardless; see
+    # mailer.py send_email). email_from_address is cosmetic-only here, used
+    # solely by the admin preview UI, and is never sent.
+    email_from_name: str | None = Field(None, max_length=255)
+    email_from_address: str | None = Field(None, max_length=255)
 
 
 class CampaignOut(BaseModel):
